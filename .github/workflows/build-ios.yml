@@ -1,0 +1,43 @@
+name: Build iOS
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter 3.47.2
+        run: |
+          git clone --quiet --depth 1 --branch 3.47.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Build the iPhone and iPad app
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign --no-pub
+
+      - name: Package Qingketang.ipa
+        run: |
+          test -x build/ios/iphoneos/Runner.app/Runner
+          mkdir -p "$RUNNER_TEMP/Payload"
+          ditto build/ios/iphoneos/Runner.app "$RUNNER_TEMP/Payload/Runner.app"
+          ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/Qingketang.ipa"
+          unzip -tq "$RUNNER_TEMP/Qingketang.ipa"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/Qingketang.ipa
+          archive: false
+          if-no-files-found: error
